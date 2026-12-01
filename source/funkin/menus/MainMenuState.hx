@@ -122,13 +122,17 @@ class MainMenuState extends MusicBeatState
 			}
 			if (!Options.devMode && FlxG.keys.justPressed.SEVEN) {
 				FlxG.sound.play(Paths.sound(Flags.DEFAULT_EDITOR_DELETE_SOUND));
+				FlxTween.completeTweensOf(devModeWarning);
+				devModeWarning.x = 0;
+				devModeWarning.y = FlxG.height - 75;
+
 				if (devModeCount++ == 2) {
 					FlxTween.tween(devModeWarning, {alpha: 1}, 0.4);
+				} else if(devModeCount > 3) {
+					FlxTween.color(devModeWarning, 0.2, 0xFFFF0000, 0xFFFFFFFF);
 				}
-				FlxTween.completeTweensOf(devModeWarning);
-				FlxTween.color(devModeWarning, 0.2, 0xFFFF0000, 0xFFFFFFFF);
-				FlxTween.shake(devModeWarning, 0.005, 0.3);
-				devModeWarning.y = FlxG.height - 75;
+
+				FlxTween.shake(devModeWarning, 0.005, 0.3, X);
 				FlxTween.tween(devModeWarning, {y: FlxG.height - 50}, 0.4);
 			}
 
@@ -165,20 +169,11 @@ class MainMenuState extends MusicBeatState
 		}
 
 		super.update(elapsed);
-
-		if (forceCenterX) {
-			menuItems.forEach(function(spr:FlxSprite)
-			{
-				spr.screenCenter(X);
-			});
-		}
 	}
 
 	public override function switchTo(nextState:FlxState):Bool {
-		try {
-			menuItems.forEach(function(spr:FlxSprite) {
-				FlxTween.tween(spr, {alpha: 0}, 0.5, {ease: FlxEase.quintOut});
-			});
+		if(menuItems != null) for(item in menuItems.members) if(item == null) continue; else {
+			FlxTween.tween(devModeWarning, {alpha: 1}, 0.4);
 		}
 		return super.switchTo(nextState);
 	}
@@ -228,6 +223,7 @@ class MainMenuState extends MusicBeatState
 
 			spr.updateHitbox();
 			spr.centerOffsets();
+			if(forceCenterX) spr.screenCenter(X);
 		});
 	}
 }
