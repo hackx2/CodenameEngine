@@ -59,6 +59,7 @@ class Main extends Sprite
 	var skipSplash:Bool = true; // Whether to skip the flixel splash screen that appears in release mode.
 	var startFullscreen:Bool = false; // Whether to start the game in fullscreen on desktop targets
 
+	public static var gameContainer:Sprite;
 	public static var game:FunkinGame;
 
 	/**
@@ -96,7 +97,9 @@ class Main extends Sprite
 		FakeCamera.instance = new FakeCamera();
 		FakeCallCamera.instance = new FakeCallCamera();
 
-		addChild(game = new FunkinGame(gameWidth, gameHeight, MainState, Options.framerate, Options.framerate, skipSplash, startFullscreen));
+		addChild(gameContainer = new Sprite());
+		gameContainer.addChild(game = new FunkinGame(gameWidth, gameHeight, MainState, Options.framerate, Options.framerate, skipSplash, startFullscreen));
+		ColorFilterManager.init(gameContainer);
 
 		#if (!mobile && !web)
 		addChild(framerateSprite = new Framerate());

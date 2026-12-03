@@ -1,5 +1,7 @@
 package funkin.options;
 
+import funkin.backend.system.ColorFilterManager;
+
 import flixel.input.keyboard.FlxKey;
 import flixel.util.FlxSave;
 import openfl.Lib;
@@ -52,6 +54,8 @@ class Options
 	public static var splashesEnabled:Bool = true;
 	public static var legacyMemoryCounter:Bool = false;
 	public static var legacyModMenuNames:Bool = false;
+	public static var colorFilterMode:ColorBlindMode = NONE;
+	public static var colorFilterSeverity:Float = 1.0;
 
 	 // DEPRECATED
 	@:dox(hide) @:doNotSave public static var hitWindow:Float = 250;
@@ -301,6 +305,9 @@ class Options
 			ImGuiIO.configFlags = ImGuiIO.configFlags & ~ImGuiConfigFlags.ViewportsEnable;
 		}
 		#end
+
+		ColorFilterManager.severity = FlxMath.roundDecimal(FlxMath.bound(colorFilterSeverity, 0, 1), 1);
+		ColorFilterManager.mode = ColorBlindMode.fromInt(colorFilterMode);
 	}
 
 	public static function applyFramePacerMode() {

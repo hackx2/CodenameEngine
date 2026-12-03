@@ -43,6 +43,11 @@ class OptionsMenu extends TreeMenu {
 			name: 'optionsTree.miscellaneous-name',
 			desc: 'optionsTree.miscellaneous-desc',
 			state: MiscOptions
+		},
+		{
+			name: 'optionsTree.accessibility-name',
+			desc: 'optionsTree.accessibility-desc',
+			state: AccessibilityOptions
 		}
 	];
 

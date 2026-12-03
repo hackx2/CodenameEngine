@@ -18,6 +18,9 @@
 		<str id="optionsTree.appearance-desc">Change Appearance options such as Flashing menus...</str>
 		<str id="optionsTree.appearance.advanced-desc">Change more advanced options such as VRAM-Only Sprites, Antialiasing, Shaders</str>
 
+		<str id="optionsTree.accessibility-name">Accessibility</str>
+		<str id="optionsTree.accessibility-desc">Change accessibility options such as Color Blind Filters</str>
+
 		<str id="optionsTree.language-name">Language</str>
 		<str id="optionsTree.language-desc">Change the language that the engine uses.</str>
 
@@ -130,6 +133,13 @@
 			<str id="fpsCounterStats-name">Show Stats Info</str>
 			<str id="fpsCounterStats-desc">If checked, will Fuck idk</str>
 		</group>
+	</group>
+
+	<group name="AccessabilityOptions" prefix="AccessabilityOptions.">
+		<str id="colorFilter-name">Filter</str>
+		<str id="colorFilter-desc">Color Blindness Filter Mode</str>
+		<str id="colorFilterSeverity-name">Filter Severity</str>
+		<str id="colorFilterSeverity-desc">Color Blindness Filter Severity</str>
 	</group>
 
 	<group name="GameplayOptions" prefix="GameplayOptions.">
