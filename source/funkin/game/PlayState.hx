@@ -1818,7 +1818,15 @@ class PlayState extends MusicBeatState
 					camera.flash(event.params[1], (Conductor.stepCrochet / 1000) * event.params[2], null, true);
 			case "BPM Change": // automatically handled by conductor
 			case "Character Change":
-				if (strumLines.members[event.params[0]].characters[event.params[1]].curCharacter != event.params[2]) {
+				final strumTarget = event.params[0];
+				final characterIndex = event.params[1];
+
+				final strumLine = (strumLines != null && strumLines.members != null && strumTarget >= 0 && strumTarget < strumLines.members.length) ? strumLines.members[strumTarget] : null;
+				final prevChar = (strumLine != null && strumLine.characters != null && characterIndex >= 0
+					&& characterIndex < strumLine.characters.length) ? strumLine.characters[characterIndex] : null;
+
+				if (prevChar != null && prevChar.curCharacter != event.params[2])
+				{
 					final __cacheData:Dynamic = characterChangePool.get(event.params[2]);
 					var __chosenChar:Character = null;
 					if (__cacheData != null) {
