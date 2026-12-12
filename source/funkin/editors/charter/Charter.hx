@@ -632,18 +632,10 @@ class Charter extends UIState {
 		Conductor.setupSong(PlayState.SONG);
 		noteTypes = PlayState.SONG.noteTypes;
 
-		// TODO: MAYBE MAKE WAVEFORMS WORK TOO FOR STREAMED SOUNDS??
-
-		var data = FlxSoundData.fromAssetKey(Paths.inst(__song, __diff, PlayState.SONG.meta.instSuffix), false);
-		if (data.isStreamable) data.buffer.load();
-
-		FlxG.sound.setMusic(FlxG.sound.load(data));
-
-		if (Assets.exists(Paths.voices(__song, __diff, PlayState.SONG.meta.vocalsSuffix))) {
-			data = FlxSoundData.fromAssetKey(Paths.voices(__song, __diff, PlayState.SONG.meta.vocalsSuffix), false);
-			if (data.isStreamable) data.buffer.load();
-
-			vocals = FlxG.sound.load(data);
+		FlxG.sound.setMusic(FlxG.sound.load(Paths.inst(__song, __diff, PlayState.SONG.meta.instSuffix)));
+		final vocalPath = Paths.voices(__song, __diff, PlayState.SONG.meta.vocalsSuffix);
+		if (Assets.exists(vocalPath)) {
+			vocals = FlxG.sound.load(Options.streamedVocals ? vocalPath : FlxSoundData.fromAssetKey(vocalPath, false));
 		}
 		else
 		{

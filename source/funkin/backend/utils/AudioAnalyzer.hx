@@ -8,6 +8,7 @@ import lime.utils.ArrayBuffer;
 
 import flixel.sound.FlxSound;
 import flixel.sound.FlxSoundData;
+import flixel.util.FlxDestroyUtil.IFlxDestroyable;
 
 typedef ReadCallback = Int->Int->Void;
 typedef WindowFunction = Float->Float;
@@ -50,7 +51,7 @@ enum abstract TimeUnit(Int) from Int to Int {
  * An utility that analyze FlxSound,
  * can be used to make waveform or real-time audio visualizer.
  */
-final class AudioAnalyzer {
+final class AudioAnalyzer implements IFlxDestroyable{
 	/**
 	 * Get bytes from an audio buffer with specified position and wordSize
 	 * @param	buffer The audio buffer to get byte from.
@@ -333,6 +334,8 @@ final class AudioAnalyzer {
 	//var _bufferLen:Int;
 	//var _bufferLastSize:Int;
 	//var _bufferLastSample:Int;
+	/** whether `analyze` is loading a streamed buf**/
+	var _streamed:Bool = false;
 	var _sampleIndex:Int;
 	var _sampleChannel:Int;
 	var _sampleValue:Int;
@@ -352,6 +355,7 @@ final class AudioAnalyzer {
 	function _check() {
 		if (sound != null && !sound.data.isDestroyed) {
 			if (sound.data != data) {
+				__release();
 				byteSize = 1 << ((data = sound.data).bitsPerSample - 1);
 				_sampleSize = data.channels * (data.bitsPerSample >> 3);
 				_mins.resize(data.channels);
@@ -359,8 +363,23 @@ final class AudioAnalyzer {
 				//_decoder?.destroy();
 			}
 		}
-		else
+		else {
+			__release();
 			data = null;
+		}
+	}
+
+	function __release() {
+		if(_streamed && data !=null&&!data.isDestroyed) {
+			data.buffer.data = null;
+		}
+		_streamed = false;
+	}
+
+	public function destroy() {
+		__release();
+		sound = null;
+		data = null;
 	}
 
 	/**
@@ -459,6 +478,13 @@ final class AudioAnalyzer {
 		var hasTwoOut = hasOut && outMaxs != null;
 
 		_check();
+
+		// 
+		if(data!=null &&data.isStreamable && data.buffer.data == null) {
+			data.buffer.load();
+			_streamed = data.buffer.data != null;
+		}
+
 		var conversion:Float = switch (timeUnit) {
 			case SAMPLE: 1;
 			case SECOND: data.sampleRate;

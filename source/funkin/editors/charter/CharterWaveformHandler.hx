@@ -58,7 +58,8 @@ class CharterWaveformHandler extends FlxBasic {
 				}
 				waveData.setPixel(x, y, FlxColor.fromRGBFloat(amplitudes[0], amplitudes[1], amplitudes[2]));
 			}
-
+			
+		@:privateAccess analyzer.__release();
 		waveDatas.set(name, waveData);
 		return waveData;
 	}
