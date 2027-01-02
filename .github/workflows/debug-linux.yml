@@ -5,31 +5,14 @@ permissions:
 on:
   workflow_dispatch:
 env:
-  HAXE_VERSION: "4.3.7"
+  HAXE_VERSION: 4.3.7
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
 
 jobs:
-  config:
-    name: Load Config
-    runs-on: ubuntu-24.04
-    outputs:
-      haxe_version: ${{ steps.set.outputs.haxe_version }}
-    steps:
-      - id: set
-        run: echo "haxe_version=${HAXE_VERSION}" >> "$GITHUB_OUTPUT"
-
   x64_debug_build:
     name: Linux x64 Debug Build
-    needs: config
     runs-on: ubuntu-24.04
-    container: haxe:${{ needs.config.outputs.haxe_version }}-bookworm
-    env:
-      DEBIAN_FRONTEND: noninteractive
     steps:
-      - name: Installing Git and Build tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential pkg-config
       - name: Pulling the new commit
         uses: actions/checkout@v7
         with:
@@ -42,15 +25,20 @@ jobs:
       #     path: |
       #       .haxelib/
       #       export/debug/linux/obj/
+      - name: Installing Haxe
+        run: |
+          sudo add-apt-repository -y ppa:haxe/releases
+          sudo apt-get update
+          sudo apt-get install -y "haxe=1:${HAXE_VERSION}-*"
       - name: Installing Packages for Building Lime
         run: |
-          apt-get install -y -qq \
+          sudo apt-get install -y -qq \
           libegl1-mesa-dev libgl1-mesa-dev libibus-1.0-dev libdbus-1-dev libdecor-0-dev libudev-dev libgbm-dev libdrm-dev \
           libpng-dev libturbojpeg0-dev libvorbis-dev libopenal-dev libsdl2-dev libglu1-mesa-dev libmbedtls-dev libuv1-dev libsqlite3-dev \
           libx11-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev libxcursor-dev libxrandr-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev \
           libpulse-dev libasound2-dev libpipewire-0.3-dev
       - name: Installing LibVLC
-        run: apt-get install -y libvlc-dev libvlccore-dev
+        run: sudo apt-get install -y libvlc-dev libvlccore-dev
       - name: Installing/Updating libraries
         run: |
           mkdir -p "$HOME/haxelib" && haxelib setup "$HOME/haxelib"
@@ -111,16 +99,8 @@ jobs:
 
   arm_debug_build:
     name: Linux ARM64 Debug Build
-    needs: config
     runs-on: ubuntu-24.04-arm
-    container: haxe:${{ needs.config.outputs.haxe_version }}-bookworm
-    env:
-      DEBIAN_FRONTEND: noninteractive
     steps:
-      - name: Installing Git and Build tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential pkg-config
       - name: Pulling the new commit
         uses: actions/checkout@v7
         with:
@@ -133,15 +113,20 @@ jobs:
       #     path: |
       #       .haxelib/
       #       export/debug/linux/obj/
+      - name: Installing Haxe
+        run: |
+          sudo add-apt-repository -y ppa:haxe/releases
+          sudo apt-get update
+          sudo apt-get install -y "haxe=1:${HAXE_VERSION}-*"
       - name: Installing Packages for Building Lime
         run: |
-          apt-get install -y -qq \
+          sudo apt-get install -y -qq \
           libegl1-mesa-dev libgl1-mesa-dev libibus-1.0-dev libdbus-1-dev libdecor-0-dev libudev-dev libgbm-dev libdrm-dev \
           libpng-dev libturbojpeg0-dev libvorbis-dev libopenal-dev libsdl2-dev libglu1-mesa-dev libmbedtls-dev libuv1-dev libsqlite3-dev \
           libx11-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev libxcursor-dev libxrandr-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev \
           libpulse-dev libasound2-dev libpipewire-0.3-dev
       - name: Installing LibVLC
-        run: apt-get install -y libvlc-dev libvlccore-dev
+        run: sudo apt-get install -y libvlc-dev libvlccore-dev
       - name: Installing/Updating libraries
         run: |
           mkdir -p "$HOME/haxelib" && haxelib setup "$HOME/haxelib"
