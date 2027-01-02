@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Pulling the new commit
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Setting up Haxe
         uses: krdlab/setup-haxe@v2
         with:
@@ -102,10 +104,14 @@ jobs:
     steps:
       - name: Pulling the new commit
         uses: actions/checkout@v7
-      - name: Setting up Haxe
-        uses: krdlab/setup-haxe@v2
         with:
-          haxe-version: ${{ env.HAXE_VERSION }}
+          fetch-depth: 0
+      - name: Installing Haxe (TEMPORARY)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "haxe=1:${HAXE_VERSION}-*"
+          mkdir $HOME/haxelib
+          haxelib setup $HOME/haxelib
       # - name: Restore existing build cache for faster compilation
       #   uses: actions/cache@v6
       #   with:
