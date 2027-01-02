@@ -30,8 +30,7 @@ jobs:
       #       .haxelib/
       #       export/debug/macos/obj/
       - name: Installing/Updating libraries
-        run: |
-          arch -x86_64 haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-gitcheck
+        run: arch -x86_64 haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           arch -x86_64 haxelib run lime rebuild mac -nocolor -debug
@@ -91,8 +90,7 @@ jobs:
       #       .haxelib/
       #       export/debug/macos/obj/
       - name: Installing/Updating libraries
-        run: |
-          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-gitcheck
+        run: haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           haxelib run lime rebuild mac -nocolor -debug

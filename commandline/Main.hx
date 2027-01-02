@@ -22,6 +22,7 @@ class Main {
 					"",
 					"--all | --reinstall : Reinstall all libraries. This enforces --ignore-sum.",
 					"--no-vscheck : Don't check if Visual Studio components are installed.",
+					"--no-haxelibcheck : Don't check if Haxelib is installed.",
 					"--no-gitcheck : Don't check if Git is installed.",
 					"--no-lime-rebuild : Don't rebuild lime, during lime setup.",
 					"-f | --fast : Download git libraries faster using shallow clones.",

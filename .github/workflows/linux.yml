@@ -18,23 +18,36 @@ concurrency:
   group: linux-build-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
 env:
-  HAXE_VERSION: 4.3.7
+  HAXE_VERSION: "4.3.7"
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
   HXCPP_OPTIMIZE_LINK: 1
 
 jobs:
+  config:
+    name: Load Config
+    runs-on: ubuntu-24.04
+    outputs:
+      haxe_version: ${{ steps.set.outputs.haxe_version }}
+    steps:
+      - id: set
+        run: echo "haxe_version=${HAXE_VERSION}" >> "$GITHUB_OUTPUT"  # fucking "container:" cant use "env." so i need to do it like this shit
+
   x64_build:
     name: Linux x64 Build
+    needs: config
     runs-on: ubuntu-24.04
+    container: haxe:${{ needs.config.outputs.haxe_version }}-bookworm  # not using krdlab/setup-haxe as it doesnt support ubuntu 24 arm, and i rather keep 24 for a much wider compatibility
+    env:
+      DEBIAN_FRONTEND: noninteractive
     steps:
+      - name: Installing Git and Build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential pkg-config
       - name: Pulling the new commit
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Setting up Haxe
-        uses: krdlab/setup-haxe@v2
-        with:
-          haxe-version: ${{ env.HAXE_VERSION }}
       # - name: Restore existing build cache for faster compilation
       #   uses: actions/cache@v6
       #   with:
@@ -43,20 +56,19 @@ jobs:
       #     path: |
       #       .haxelib/
       #       export/release/linux/obj/
-      - name: Installing Packages for Building Lime (TEMPORARY)
+      - name: Installing Packages for Building Lime
         run: |
-          sudo apt-get update
-          sudo apt-get install -qq \
+          apt-get install -y -qq \
           libegl1-mesa-dev libgl1-mesa-dev libibus-1.0-dev libdbus-1-dev libdecor-0-dev libudev-dev libgbm-dev libdrm-dev \
-          libpng-dev libturbojpeg-dev libvorbis-dev libopenal-dev libsdl2-dev libglu1-mesa-dev libmbedtls-dev libuv1-dev libsqlite3-dev \
+          libpng-dev libturbojpeg0-dev libvorbis-dev libopenal-dev libsdl2-dev libglu1-mesa-dev libmbedtls-dev libuv1-dev libsqlite3-dev \
           libx11-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev libxcursor-dev libxrandr-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev \
           libpulse-dev libasound2-dev libpipewire-0.3-dev
       - name: Installing LibVLC
-        run: |
-          sudo apt-get install -y libvlc-dev libvlccore-dev
+        run: apt-get install -y libvlc-dev libvlccore-dev
       - name: Installing/Updating libraries
         run: |
-          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-gitcheck
+          mkdir -p "$HOME/haxelib" && haxelib setup "$HOME/haxelib"
+          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           haxelib run lime build linux ${{ inputs.release != true && '-DCOMPILE_EXPERIMENTAL' || '' }}
@@ -112,18 +124,20 @@ jobs:
 
   arm_build:
     name: Linux ARM64 Build
+    needs: config
     runs-on: ubuntu-24.04-arm
+    container: haxe:${{ needs.config.outputs.haxe_version }}-bookworm
+    env:
+      DEBIAN_FRONTEND: noninteractive
     steps:
+      - name: Installing Git and Build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential pkg-config
       - name: Pulling the new commit
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Installing Haxe (TEMPORARY)  # until krdlab/setup-haxe supports ubuntu-24.04-arm for haxe 4.3.7
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y "haxe=1:${HAXE_VERSION}-*"
-          mkdir $HOME/haxelib
-          haxelib setup $HOME/haxelib
       # - name: Restore existing build cache for faster compilation
       #   uses: actions/cache@v6
       #   with:
@@ -132,20 +146,19 @@ jobs:
       #     path: |
       #       .haxelib/
       #       export/release/linux/obj/
-      - name: Installing Packages for Building Lime (TEMPORARY)
+      - name: Installing Packages for Building Lime
         run: |
-          sudo apt-get install -qq \
+          apt-get install -y -qq \
           libegl1-mesa-dev libgl1-mesa-dev libibus-1.0-dev libdbus-1-dev libdecor-0-dev libudev-dev libgbm-dev libdrm-dev \
-          libpng-dev libturbojpeg-dev libvorbis-dev libopenal-dev libsdl2-dev libglu1-mesa-dev libmbedtls-dev libuv1-dev libsqlite3-dev \
+          libpng-dev libturbojpeg0-dev libvorbis-dev libopenal-dev libsdl2-dev libglu1-mesa-dev libmbedtls-dev libuv1-dev libsqlite3-dev \
           libx11-dev libxext-dev libxfixes-dev libxi-dev libxinerama-dev libxkbcommon-dev libxcursor-dev libxrandr-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev \
           libpulse-dev libasound2-dev libpipewire-0.3-dev
       - name: Installing LibVLC
-        run: |
-          sudo apt-get install -y libvlc-dev libvlccore-dev
+        run: apt-get install -y libvlc-dev libvlccore-dev
       - name: Installing/Updating libraries
         run: |
-          haxelib --always --quiet --global --skip-dependencies update haxelib
-          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-gitcheck
+          mkdir -p "$HOME/haxelib" && haxelib setup "$HOME/haxelib"
+          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           haxelib run lime build linux ${{ inputs.release != true && '-DCOMPILE_EXPERIMENTAL' || '' }}
