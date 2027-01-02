@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Pulling the new commit
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Setting up Haxe
         uses: krdlab/setup-haxe@v2
         with:
@@ -29,9 +31,7 @@ jobs:
       #       export/debug/windows/haxe/
       #       export/debug/windows/obj/
       - name: Installing/Updating libraries
-        run: |
-          haxelib --always --quiet --global --skip-dependencies update haxelib
-          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-vscheck --no-gitcheck
+        run: haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-vscheck --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           haxelib run lime rebuild windows -nocolor -debug

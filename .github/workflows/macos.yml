@@ -44,9 +44,7 @@ jobs:
       #       .haxelib/
       #       export/release/macos/obj/
       - name: Installing/Updating libraries
-        run: |
-          haxelib --always --quiet --global --skip-dependencies update haxelib
-          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-gitcheck
+        run: haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           haxelib run lime build mac ${{ inputs.release != true && '-DCOMPILE_EXPERIMENTAL' || '' }}
@@ -105,9 +103,7 @@ jobs:
       #       .haxelib/
       #       export/release/macos/obj/
       - name: Installing/Updating libraries
-        run: |
-          haxelib --always --quiet --global --skip-dependencies update haxelib
-          haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-gitcheck
+        run: haxe -cp commandline -D analyzer-optimize --run Main setup -si --no-haxelibcheck --no-gitcheck
       - name: Building the game
         run: |
           haxelib run lime build mac ${{ inputs.release != true && '-DCOMPILE_EXPERIMENTAL' || '' }}

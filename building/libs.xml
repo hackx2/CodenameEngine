@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <libraries checkVersion="update || all">
 	<if cond="update || all">
-		<print pretty="true">Preparing installation...</print>
+		<print pretty="true">Installing needed Engine libraries...</print>
 
 		<!-- Hxcpp & OpenFL & Lime (Required for Flixel) -->
 		<git name="hxcpp" url="https://github.com/CodenameCrew/cne-hxcpp"/>

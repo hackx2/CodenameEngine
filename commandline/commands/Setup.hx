@@ -44,6 +44,7 @@ class Setup {
 			"i" => "ignore-sum"
 		]);
 		var CHECK_VSTUDIO = !args.existsOption("no-vscheck");
+		var CHECK_HAXELIB = !args.existsOption("no-haxelibcheck");
 		var CHECK_GIT = !args.existsOption("no-gitcheck");
 		var REINSTALL_ALL = args.existsOption("reinstall");
 		var IGNORE_SUM = REINSTALL_ALL || args.existsOption("ignore-sum");
@@ -51,24 +52,17 @@ class Setup {
 		var FAST = args.existsOption("fast");
 		// TODO: add only install missing libs
 
-		// to prevent messing with currently installed libs
-		if (REINSTALL_ALL && FileSystem.exists('.haxelib'))
-			recursiveDelete('.haxelib');
-
-		if (!FileSystem.exists('.haxelib') && Sys.command('haxelib newrepo') != 0)  // in case the command doesnt go well as a fallback, idk  - Nex
-			FileSystem.createDirectory('.haxelib');
-
 		var libFile = "./building/libs.xml";
-		if(args.existsOption("lib")) {
+		if (args.existsOption("lib")) {
 			libFile = args.getOption("lib");
-			if(libFile == null) {
+			if (libFile == null) {
 				Sys.println('Please specify a file with the --lib option as --lib=path/to/libs.xml');
-				return;
+				Sys.exit(1);
 			}
 		}
-		if(!FileSystem.exists(libFile)) {
+		if (!FileSystem.exists(libFile)) {
 			Sys.println('File $libFile does not exist.');
-			return;
+			Sys.exit(1);
 		}
 
 		var libFileContents = File.getContent(libFile);
@@ -77,19 +71,68 @@ class Setup {
 		var libSumFile = libFile + ".sum";
 		var libSumToCompare = "";
 		try {
-		    var libSumFileContents = File.getContent(libSumFile);
+			var libSumFileContents = File.getContent(libSumFile);
 			if (!IGNORE_SUM && libSum == libSumFileContents) {
-			    // Multiline strings are already awkward as-is in Haxe, so this just uses a buffer to emulate them.
-			    var multiline = new StringBuf();
-				multiline.add('libs.xml has remained unchanged since the last time the setup subcommand was run.\n');
-				multiline.add('If you want to force a reinstall of the currently installed libraries, then please pass the --ignore-sum flag,\n');
-				multiline.add('or delete the generated ');
-				multiline.add(libSumFile);
-				multiline.add(' file.');
-			    Sys.println(multiline);
-				return;
+				prettyPrint([
+					"libs.xml has remained unchanged since the last time the setup subcommand was run.",
+					"If you want to force a reinstall of the currently installed libraries, then please pass the --ignore-sum flag,",
+					'or delete the generated $libSumFile file.',
+				].join("\n"));
+				Sys.exit(0);
 			}
 		} catch (_) {}
+
+		function command(cmd:String) {
+			Sys.println(cmd); // TODO: ansi color
+			return Sys.command(cmd);
+		}
+
+		if (CHECK_VSTUDIO && Compiler.getBuildTarget().toLowerCase() == "windows" && !vswhere([  // moved this above everything due to rebuild commands  - Nex
+			"-latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+			"-products * -requiresAny -requires Microsoft.VisualStudio.Component.Windows10SDK.19041 Microsoft.VisualStudio.Component.Windows11SDK.*"
+		])) {
+			prettyPrint("Installing Microsoft Visual Studio Community Components (Dependency)");
+
+			// thanks to @crowplexus for these two lines!  - Nex
+			command("curl -L -# -o vs_Community.exe https://aka.ms/vs/17/release/vs_community.exe");
+			command("vs_Community.exe --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows10SDK.19041 -p");  // i know some other versions may work too, but just in case  - Nex
+			FileSystem.deleteFile("vs_Community.exe");
+
+			prettyPrint("Because of this component, if you want to compile, you need to restart the device.\nAFTER YOU REBOOT, remember to run this setup again to install the remaining engine's libraries!");
+			Sys.print("Do you wish to do it now [y/n]? ");
+			if (Sys.stdin().readLine().toLowerCase() == "y") command("shutdown /r /t 0 /f");
+			Sys.exit(1);
+		}
+
+		if (CHECK_HAXELIB) {
+			var code = 1;
+			try {
+				final process = new Process('haxelib version');
+				code = process.exitCode(true);
+				process.close();
+			} catch (_) {}
+			if (code != 0) {  // yes, it can happen in rare occasions  - Nex
+				prettyPrint([
+					"!! ERROR !!",
+					"Haxelib is required to install the engine's libraries but it was not found on your system.",
+					"Please install Haxelib (https://lib.haxe.org/p/haxelib/) and run this setup again!",
+					"NOTE: Downloading it as a library is not enough, you MUST install it and add it to your PATH (check online if you don't know how to, its pretty easy)!"
+				].join("\n"));
+				Sys.exit(code);
+			}
+		}
+
+		var commandSuffix = " --always";
+		if (SILENT) commandSuffix += " --quiet";
+
+		prettyPrint("Globally updating Haxelib\nNeeded to install the various libraries");  // some people having issues with older haxelibs when trying to pull some submodules brah  - Nex
+		var code = command('haxelib$commandSuffix --global update haxelib');
+		if (code != 0) {
+			Sys.print("Could not update Haxelib");
+			if (!CHECK_HAXELIB) Sys.print(", please check that it is installed");
+			Sys.println(".");
+			Sys.exit(code);
+		}
 
 		final events:Array<Event> = [];
 		final libsXML:Access = new Access(Xml.parse(libFileContents).firstElement());
@@ -143,6 +186,7 @@ class Setup {
 					});
 				default:
 					Sys.println('Unknown library type ${libNode.name}');
+					Sys.exit(1);
 			}
 		}
 
@@ -160,61 +204,38 @@ class Setup {
 		if (args.existsOption("no-lime-rebuild")) defines.push("no-lime-rebuild");
 
 		function parse(libNode:Access) {
-			if(libNode.name == "if" || libNode.name == "unless") {
+			if (libNode.name == "if" || libNode.name == "unless") {
 				var cond = libNode.att.cond;
-				if(Utils.evaluateArgsCondition(cond, defines) != (libNode.name == "if")) {
-					return;
-				}
+				if (Utils.evaluateArgsCondition(cond, defines) != (libNode.name == "if")) return;
 
-				for(child in libNode.elements) {
-					parse(child);
-				}
-			} else {
-				handleLib(libNode);
+				for (child in libNode.elements) parse(child);
+			} else handleLib(libNode);
+		}
+		for (libNode in libsXML.elements) parse(libNode);
+
+		if (CHECK_GIT && Lambda.exists(events, e -> e.type == INSTALL && (e.data:Library).type == "git")) {
+			var code = 1;
+			try {
+				final process = new Process('git --version');
+				code = process.exitCode(true);
+				process.close();
+			} catch (_) {}
+			if (code != 0) {
+				prettyPrint([
+					"!! ERROR !!",
+					"Git is required to install the engine's libraries but it was not found on your system.",
+					"Please install Git (https://git-scm.com/downloads) and run this setup again!"
+				].join("\n"));
+				Sys.exit(code);
 			}
 		}
 
-		final shouldCheckHaxeVersion = !libsXML.has.checkVersion || Utils.evaluateArgsCondition(libsXML.att.checkVersion, defines);
+		// to prevent messing with currently installed libs
+		if (REINSTALL_ALL && FileSystem.exists('.haxelib'))
+			recursiveDelete('.haxelib');
 
-		for (libNode in libsXML.elements) {
-			parse(libNode);
-		}
-
-		var commandSuffix = " --always";
-		if (SILENT) commandSuffix += " --quiet";
-
-		function command(cmd:String) {
-			Sys.println(cmd); // TODO: ansi color
-			Sys.command(cmd);
-		}
-
-		if (CHECK_VSTUDIO && Compiler.getBuildTarget().toLowerCase() == "windows" && !vswhere([  // moved this above everything due to rebuild commands
-			"-latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-			"-products * -requiresAny -requires Microsoft.VisualStudio.Component.Windows10SDK.19041 Microsoft.VisualStudio.Component.Windows11SDK.*"
-		])) {
-			prettyPrint("Installing Microsoft Visual Studio Community Components (Dependency)");
-
-			// thanks to @crowplexus for these two lines!  - Nex
-			command("curl -L -# -o vs_Community.exe https://aka.ms/vs/17/release/vs_community.exe");
-			command("vs_Community.exe --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows10SDK.19041 -p");  // i know some other versions may work too, but just in case  - Nex
-			FileSystem.deleteFile("vs_Community.exe");
-
-			prettyPrint("Because of this component, if you want to compile, you need to restart the device.\nAFTER YOU REBOOT, remember to run this setup again to install the remaining engine's libraries!");
-			Sys.print("Do you wish to do it now [y/n]? ");
-			if (Sys.stdin().readLine().toLowerCase() == "y") command("shutdown /r /t 0 /f");
-			return;
-		}
-
-		var hasGit = false;
-		try hasGit = new Process('git --version').exitCode(true) == 0 catch (_) {}  // if git doesnt exist it'll crash the process, in vswhere i check before if it exists since its windows only so thats a diff story  - Nex
-		if (CHECK_GIT && Lambda.exists(events, e -> e.type == INSTALL && (e.data:Library).type == "git") && !hasGit) {
-			prettyPrint([
-				"!! ERROR !!",
-				"Git is required to install the engine's libraries but it was not found on your system.",
-				"Please install Git (https://git-scm.com/downloads) and run this setup again!"
-			].join("\n"));
-			return;
-		}
+		if (!FileSystem.exists('.haxelib') && Sys.command('haxelib newrepo') != 0)  // in case the command doesnt go well as a fallback, idk  - Nex
+			FileSystem.createDirectory('.haxelib');
 
 		for (event in events) {
 			switch(event.type) {
@@ -223,40 +244,46 @@ class Setup {
 					var globalSuffix:Null<String> = lib.global == "true" ? " --global" : "";
 					var skipDeps = lib.skipDeps ? " --skip-dependencies" : "";
 					var commandPrefix = commandSuffix + globalSuffix + skipDeps;// + " --no-timeout";
-					switch(lib.type) {
+					var code = switch(lib.type) {
 						case "lib":
 							prettyPrint((lib.global == "true" ? "Globally installing" : "Locally installing") + ' "${lib.name}"...');
 							command('haxelib$commandPrefix install ${lib.name} ${lib.version != null ? " " + lib.version : " "}');
 						case "git":
 							prettyPrint((lib.global == "true" ? "Globally installing" : "Locally installing") + ' "${lib.name}" from git url "${lib.url}"');
-							if(FAST) {
-								var oldcwd = Sys.getCwd();
-								var newCwd = oldcwd + "/.haxelib/" + lib.name + "/";
-								var newCwdGit = newCwd + "git/";
+							if (FAST) {
+								final oldcwd = Sys.getCwd();
+								final newCwd = oldcwd + "/.haxelib/" + lib.name + "/";
+								final newCwdGit = newCwd + "git/";
+								final cloneDir = newCwd + lib.name;
 								addMissingFolders(newCwdGit);
 								Sys.setCwd(newCwd);
-								File.saveContent(".current", "git");
-								if(FileSystem.exists(newCwdGit)) recursiveDelete(newCwdGit);
-								command('git clone ${lib.url} ${lib.name} --depth 1${lib.ref != null ? " --branch " + lib.ref : ""} --progress');
-								FileSystem.rename(newCwd + lib.name, newCwdGit);
+								var code = command('git clone ${lib.url} ${lib.name} --depth 1${lib.ref != null ? " --branch " + lib.ref : ""} --progress');
+								if (code == 0) {
+									if (FileSystem.exists(newCwdGit)) recursiveDelete(newCwdGit);
+									File.saveContent(".current", "git");
+									FileSystem.rename(cloneDir, newCwdGit);
+								} else if (FileSystem.exists(cloneDir)) recursiveDelete(cloneDir);
 								Sys.setCwd(oldcwd);
-							} else {
-								command('haxelib$commandPrefix git ${lib.name} ${lib.url}${lib.ref != null ? ' ${lib.ref}' : ''}');
-							}
+								code;
+							} else command('haxelib$commandPrefix git ${lib.name} ${lib.url}${lib.ref != null ? ' ${lib.ref}' : ''}');
 						case "custom":
 							command('haxelib$commandPrefix dev ${lib.name} "./libraries/${lib.name}"');
 						default:
 							prettyPrint('Cannot resolve library of type "${lib.type}"');
+							1;
+					}; if (code != 0) {
+						Sys.println('Could not install ${lib.name}');
+						Sys.exit(code);
 					}
 				case CMD:
 					var cmd:CmdData = event.data;
 					var lib = cmd.inLib;
 					var dir = "";
-					if(cmd.dir != null) {
+					if (cmd.dir != null) {
 						dir = "/" + cmd.dir;
 					}
 					var oldCwd = Sys.getCwd();
-					if(lib != null) {
+					if (lib != null) {
 						final libPrefix = '.haxelib/$lib';
 						if(FileSystem.exists(libPrefix)) {
 							if(FileSystem.exists(libPrefix + '/.dev')) { // haxelib dev
@@ -283,10 +310,13 @@ class Setup {
 							}
 						}
 					}
-					for(line in cmd.lines) {
+					for (line in cmd.lines) {
 						final line = StringTools.replace(line, "$PLATFORM", platform);
-						//Sys.println(line);
-						command(line);
+						final code = command(line);
+						if (code != 0) {
+							Sys.println('Command "$line" failed with exit code $code.');
+							Sys.exit(code);
+						}
 					}
 					Sys.setCwd(oldCwd);
 				case PRINT:
@@ -298,10 +328,11 @@ class Setup {
 			}
 		}
 
-		if (shouldCheckHaxeVersion) {
-			final proc = new Process('haxe --version');
-			proc.exitCode(true);
-			final haxeVer = proc.stdout.readLine();
+		if (!libsXML.has.checkVersion || Utils.evaluateArgsCondition(libsXML.att.checkVersion, defines)) {
+			final process = new Process('haxe --version');
+			final haxeVer = process.stdout.readLine();
+			process.exitCode(true);
+			process.close();
 
 			// check for outdated haxe
 			final curHaxeVer = [for(v in haxeVer.split(".")) Std.parseInt(v)];
@@ -334,9 +365,20 @@ class Setup {
 
 		for (arg in args) {
 			final process = new Process(vswhere, arg.split(" "));
-			final out = StringTools.trim(process.stdout.readAll().toString());
+			final bytes = process.stdout.readAll();
+			final exitCode = process.exitCode(true);
+			process.close();
 
-			if (process.exitCode(true) != 0 || out == "") return false;  // vswhere returns an error code only when theres an actual process error, not if it cant find the component; if it cant find it returns an empty string  - Nex
+			var hasOutput = false;
+			for (i in 0...bytes.length) {  // apparently .toString() can crash with some special characters, while adding -utf8 could fix the issue i feel like this is more global also for older vswhere versions  - Nex
+				final b = bytes.get(i);
+				if (b != 32 && !(b > 8 && b < 14)) {
+					hasOutput = true;
+					break;
+				}
+			}
+
+			if (exitCode != 0 || !hasOutput) return false;  // vswhere returns an error code only when theres an actual process error, not if it cant find the component; if it cant find it returns an empty string  - Nex
 		}
 
 		return true;
